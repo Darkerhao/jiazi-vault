@@ -237,7 +237,7 @@ try {
     assert.equal(clipboard(), previousQuickSearchClipboard, 'IME confirmation must not copy a credential')
     pass('composing Enter leaves quick search and the system clipboard unchanged')
     await page.keyboard.press('Enter')
-    await page.getByText(/已复制密码，\d+ 秒后清除/).waitFor()
+    await page.getByText(/已复制密码，\d+ 秒后清除/).last().waitFor()
     await page.getByText('快捷搜索', { exact: true }).waitFor({ state: 'hidden' })
     assert.equal(clipboard(), 'changed-native-secret')
     pass('quick search Enter copies the default password and closes')
@@ -276,7 +276,7 @@ try {
   const previousMinimizeClipboard = clipboard()
   try {
     await copyAndMinimize.click()
-    await page.getByText(/已复制密码/).waitFor()
+    await page.getByText(/已复制密码/).last().waitFor()
     assert.equal(clipboard(), 'changed-native-secret')
     for (let attempt = 0; attempt < 20 && !windowMinimized(); attempt++) await delay(100)
     assert.equal(windowMinimized(), true, 'Copy and minimize must minimize the actual native window')
