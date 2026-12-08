@@ -74,11 +74,11 @@ jobs:
           - os: macos-15-intel
             platform: darwin-x86_64
             target: x86_64-apple-darwin
-            bundles: dmg,app
+            bundles: app
           - os: macos-15
             platform: darwin-aarch64
             target: aarch64-apple-darwin
-            bundles: dmg,app
+            bundles: app
           - os: ubuntu-24.04
             platform: linux-x86_64
             target: x86_64-unknown-linux-gnu
@@ -106,6 +106,15 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
         run: pnpm desktop:build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci
+      - name: Create macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
+          stage="$(mktemp -d)"
+          ditto "$bundle/macos/Keystill.app" "$stage/Keystill.app"
+          ln -s /Applications "$stage/Applications"
+          mkdir -p "$bundle/dmg"
+          hdiutil create -volname Keystill -srcfolder "$stage" -format UDZO -ov "$bundle/dmg/Keystill_${{ matrix.platform }}.dmg"
       - name: Collect installers and signed updater metadata
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
