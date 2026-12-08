@@ -262,6 +262,12 @@ pub fn configure_shortcut(app: &AppHandle, value: Option<&str>) -> Result<Value>
 pub fn dispatch(app: &AppHandle, command: &str, args: &Value) -> Result<Value> {
     let state = app.state::<State>();
     match command {
+        "minimize_window" => {
+            window(app)?
+                .minimize()
+                .map_err(|_| Error("DESKTOP_SETUP_FAILED"))?;
+            Ok(Value::Null)
+        }
         "hide_window" => {
             window(app)?
                 .hide()

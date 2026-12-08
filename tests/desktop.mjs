@@ -98,8 +98,16 @@ function windowVisible() {
   const script = `Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class VaultWindowState { public delegate bool EnumProc(IntPtr h, IntPtr p); [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); public static bool Visible(uint target) { bool visible = false; EnumWindows((h, p) => { uint pid; GetWindowThreadProcessId(h, out pid); if (pid == target) { var s = new StringBuilder(256); GetWindowText(h, s, 256); if (s.ToString() == "Keystill") visible = IsWindowVisible(h); } return true; }, IntPtr.Zero); return visible; } }'; [Console]::Write([VaultWindowState]::Visible([uint32]${child.pid}))`
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true }).trim() === 'True'
 }
+function windowMinimized() {
+  const script = `Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class VaultWindowState { public delegate bool EnumProc(IntPtr h, IntPtr p); [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); public static bool Minimized(uint target) { bool minimized = false; EnumWindows((h, p) => { uint pid; GetWindowThreadProcessId(h, out pid); if (pid == target) { var s = new StringBuilder(256); GetWindowText(h, s, 256); if (s.ToString() == "Keystill") minimized = IsIconic(h); } return true; }, IntPtr.Zero); return minimized; } }'; [Console]::Write([VaultWindowState]::Minimized([uint32]${child.pid}))`
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true }).trim() === 'True'
+}
 function postWindowMessage(message = 16, parameter = 0) {
   const script = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VaultWindow { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'; $p=Get-Process -Id ${child.pid}; if ($p.MainWindowHandle -eq 0) { throw 'Native window handle missing' }; [void][VaultWindow]::PostMessage($p.MainWindowHandle, ${message}, [IntPtr]${parameter}, [IntPtr]::Zero)`
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'pipe' })
+}
+function restoreWindow() {
+  const script = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VaultWindow { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command); }'; $p=Get-Process -Id ${child.pid}; if ($p.MainWindowHandle -eq 0) { throw 'Native window handle missing' }; [void][VaultWindow]::ShowWindow($p.MainWindowHandle, 9)`
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'pipe' })
 }
 
@@ -264,6 +272,17 @@ try {
     await connectionCopy.getByText('已复制', { exact: true }).waitFor()
     assert.equal(clipboard(), 'postgresql://fixture-db')
   } finally { setClipboard(previousConnectionClipboard) }
+  const copyAndMinimize = page.getByRole('button', { name: '复制密码并最小化 Native secret', exact: true })
+  const previousMinimizeClipboard = clipboard()
+  try {
+    await copyAndMinimize.click()
+    await page.getByText(/已复制密码/).waitFor()
+    assert.equal(clipboard(), 'changed-native-secret')
+    for (let attempt = 0; attempt < 20 && !windowMinimized(); attempt++) await delay(100)
+    assert.equal(windowMinimized(), true, 'Copy and minimize must minimize the actual native window')
+    restoreWindow()
+    await page.getByRole('heading', { name: '全部条目', exact: true }).waitFor()
+  } finally { setClipboard(previousMinimizeClipboard) }
   await call('delete_item', { id: notesOnly.id, permanently: true })
   await call('delete_item', { id: connection.id, permanently: true })
   await refresh()
