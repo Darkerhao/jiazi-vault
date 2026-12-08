@@ -134,6 +134,7 @@ fn dispatch(app: &AppHandle, command: &str, args: &Value) -> Result<Value> {
                 | "open_app_link"
                 | "open_url"
                 | "hide_window"
+                | "minimize_window"
                 | "get_desktop_status"
                 | "set_search_shortcut"
                 | "get_desktop_preferences"

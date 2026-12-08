@@ -5,7 +5,7 @@ import { NAlert, NButton, NCheckbox, NDropdown, NEmpty, NIcon, NList, NListItem,
 import PlaintextExport from '../components/common/PlaintextExport.vue'
 import { callCommand } from '../services/ipc'
 import type { ItemBatchAction, ItemInput } from '../types/contracts'
-import { CheckmarkOutline, CopyOutline, EllipsisHorizontal, KeyOutline, OpenOutline, Pin, RefreshOutline, Star, TrashOutline } from '@vicons/ionicons5'
+import { CheckmarkOutline, CopyOutline, EllipsisHorizontal, KeyOutline, OpenOutline, Pin, RefreshOutline, RemoveOutline, Star, TrashOutline } from '@vicons/ionicons5'
 import { expiryState } from '../utils/expiry'
 import AppShell from '../components/common/AppShell.vue'
 import ItemFormModal from '../components/item/ItemFormModal.vue'
@@ -199,7 +199,7 @@ const copyingId = ref<string | null>(null)
 const copiedId = ref<string | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => clearTimeout(copiedTimer))
-async function copyRow(item: VaultItemSummary) {
+async function copyRow(item: VaultItemSummary, minimize = false) {
   if (copyingId.value) return
   copyingId.value = item.id
   try {
@@ -207,6 +207,10 @@ async function copyRow(item: VaultItemSummary) {
       copiedId.value = item.id
       clearTimeout(copiedTimer)
       copiedTimer = setTimeout(() => { copiedId.value = null }, 1800)
+      if (minimize) {
+        try { await callCommand('minimize_window') }
+        catch { message.error('已复制，但窗口最小化失败，请手动最小化。') }
+      }
     }
   }
   finally { copyingId.value = null }
@@ -346,6 +350,7 @@ async function restore(item: VaultItemSummary) {
               <template v-else>
                 <n-button v-if="item.hasUrl" quaternary size="small" :aria-label="`打开 ${item.url || item.title}`" :loading="openingUrl === item.id" @click="openRowUrl(item)"><template #icon><n-icon><open-outline /></n-icon></template>打开</n-button>
                 <n-button v-if="item.primaryKind" secondary size="small" class="item-copy-primary" :aria-label="`${primaryLabel(item.primaryKind)} ${item.title}`" :loading="copyingId === item.id" @click="copyRow(item)"><template #icon><n-icon><checkmark-outline v-if="copiedId === item.id" /><copy-outline v-else /></n-icon></template>{{ copiedId === item.id ? '已复制' : primaryLabel(item.primaryKind) }}</n-button>
+                <n-button v-if="item.primaryKind" quaternary size="small" :aria-label="`${primaryLabel(item.primaryKind)}并最小化 ${item.title}`" :disabled="copyingId !== null" @click="copyRow(item, true)"><template #icon><n-icon><remove-outline /></n-icon></template>复制并最小化</n-button>
                 <n-dropdown trigger="click" :options="moreOptions(item)" :menu-props="() => ({ role: 'menu' })" :node-props="() => ({ role: 'menuitem' })" @select="(key) => moreAction(key, item)"><n-button quaternary circle size="small" aria-haspopup="menu" :aria-label="`更多操作 ${item.title}`"><template #icon><n-icon><ellipsis-horizontal /></n-icon></template></n-button></n-dropdown>
               </template>
             </div>

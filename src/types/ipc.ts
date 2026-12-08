@@ -40,6 +40,7 @@ export interface IpcCommands {
   open_app_link: { args: { target: AppLink; tag?: string }; result: void }
   open_url: { args: { url: string; itemId?: string }; result: number | null }
   hide_window: { args: undefined; result: void }
+  minimize_window: { args: undefined; result: void }
   get_desktop_status: { args: undefined; result: { shortcut: string | null; shortcutRegistered: boolean } }
   get_desktop_preferences: { args: undefined; result: DesktopSettings }
   set_desktop_preference: { args: { key: DesktopSetting; value: boolean }; result: DesktopSettings }
