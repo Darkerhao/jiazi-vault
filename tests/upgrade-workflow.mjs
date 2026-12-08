@@ -27,16 +27,28 @@ do {
   if (-not $dialog) { Start-Sleep -Milliseconds 150 }
 } until ($dialog -or [DateTime]::UtcNow -gt $deadline)
 if (-not $dialog) { throw 'Test file dialog not found' }
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class KeystillDialog {
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SetText(IntPtr control, uint message, IntPtr wParam, string text);
+  [DllImport("user32.dll", EntryPoint="SendMessageW")] public static extern IntPtr Click(IntPtr control, uint message, IntPtr wParam, IntPtr lParam);
+}
+"@
+$handle = [IntPtr]$dialog.Current.NativeWindowHandle
+if ($handle -eq [IntPtr]::Zero) { throw 'Test file dialog has no window handle' }
+$deadline = [DateTime]::UtcNow.AddSeconds(10)
 do {
-  $filename = $dialog.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148'), [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)))
-  if (-not $filename) { Start-Sleep -Milliseconds 150 }
-} until ($filename -or [DateTime]::UtcNow -gt $deadline)
-if (-not $filename) { throw 'File name input not found' }
-$filename.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue(${ps(path)})
-$buttons = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button))
-$open = $buttons | Where-Object { $_.Current.Name -match '^打开|^Open' } | Select-Object -First 1
-if (-not $open) { throw 'Open button not found' }
-$open.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $filename = [KeystillDialog]::GetDlgItem($handle, 1148)
+  if ($filename -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 150 }
+} until ($filename -ne [IntPtr]::Zero -or [DateTime]::UtcNow -gt $deadline)
+if ($filename -eq [IntPtr]::Zero) { throw 'File name input not found' }
+[void][KeystillDialog]::SetText($filename, 0x000C, [IntPtr]::Zero, ${ps(path)})
+Start-Sleep -Milliseconds 300
+$open = [KeystillDialog]::GetDlgItem($handle, 1)
+if ($open -eq [IntPtr]::Zero) { throw 'Open button not found' }
+[void][KeystillDialog]::Click($open, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
 `
   await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 30_000 })
 }
