@@ -42,11 +42,34 @@ do {
   if (-not $filename) { Start-Sleep -Milliseconds 150 }
 } until ($filename -or [DateTime]::UtcNow -gt $deadline)
 if (-not $filename) { throw 'File name input not found' }
-$filename.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue(${ps(path)})
+$valueSet = $false
+try {
+  $filename.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue(${ps(path)})
+  $valueSet = $true
+} catch {}
+if (-not $valueSet) {
+  try {
+    $filename.GetCurrentPattern([Windows.Automation.LegacyIAccessiblePattern]::Pattern).SetValue(${ps(path)})
+    $valueSet = $true
+  } catch {}
+}
+if (-not $valueSet) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $filename.SetFocus()
+  Start-Sleep -Milliseconds 200
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  [System.Windows.Forms.SendKeys]::SendWait(${ps(path)})
+  Start-Sleep -Milliseconds 300
+}
 $buttons = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button))
-$open = $buttons | Where-Object { $_.Current.Name -match '^打开|^Open' } | Select-Object -First 1
+$open = $buttons | Where-Object { $_.Current.AutomationId -eq '1' } | Select-Object -First 1
+if (-not $open) { $open = $buttons | Where-Object { $_.Current.Name -match '打开|Open' } | Select-Object -First 1 }
 if (-not $open) { throw 'Open button not found' }
-$open.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+try {
+  $open.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+} catch {
+  $open.GetCurrentPattern([Windows.Automation.LegacyIAccessiblePattern]::Pattern).DoDefaultAction()
+}
 `
   await execute('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 30_000 })
 }
