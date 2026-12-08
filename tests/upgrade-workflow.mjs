@@ -27,8 +27,18 @@ do {
   if (-not $dialog) { Start-Sleep -Milliseconds 150 }
 } until ($dialog -or [DateTime]::UtcNow -gt $deadline)
 if (-not $dialog) { throw 'Test file dialog not found' }
+$deadline = [DateTime]::UtcNow.AddSeconds(20)
 do {
-  $filename = $dialog.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148'), [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)))
+  $edits = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit))
+  $filename = $edits | Where-Object { $_.Current.Name -match '文件名|File name' } | Select-Object -First 1
+  if (-not $filename) {
+    $candidate = $dialog.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148'))
+    if ($candidate -and $candidate.Current.ControlType -eq [Windows.Automation.ControlType]::ComboBox) {
+      $filename = $candidate.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit))
+    } elseif ($candidate) {
+      $filename = $candidate
+    }
+  }
   if (-not $filename) { Start-Sleep -Milliseconds 150 }
 } until ($filename -or [DateTime]::UtcNow -gt $deadline)
 if (-not $filename) { throw 'File name input not found' }
